@@ -135,3 +135,17 @@ input {
 .riga > * { flex: 1; }
 details summary { cursor: pointer; color: var(--oro); font-family: 'Limelight', serif; font-size: 16px; list-style: none; }
 details summary::-webkit-details-marker { display: none; }
+
+/* la piantina ora per ora */
+.mappa.villa .cella { min-height: 84px; justify-content: flex-start; padding: 6px 3px; gap: 4px; }
+.mappa.villa .cella .nome-st { font-size: 12px; line-height: 1.1; }
+.mappa.villa .cella.vuota { background: #141010; }
+.mappa.villa .atrio { display: flex; align-items: center; justify-content: center; font-size: 11px; color: #6f6252; border: 1px dashed #3b2d22; border-radius: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; }
+.chip { display: inline-block; font-size: 11px; font-weight: 700; line-height: 1; padding: 3px 5px; border-radius: 6px; color: #fff;
+  background: var(--c); border: 2px solid var(--c); text-shadow: 0 1px 1px #000a; white-space: nowrap; }
+.chip.f-detto, .chip.f-dedotto { background: transparent; border-style: dashed; color: var(--champagne); }
+.chip.f-dedotto { opacity: .8; }
+.chip.f-nota { background: transparent; border-style: dotted; color: var(--tenue); }
+.chip.conflitto { outline: 2px solid var(--rosso); outline-offset: 1px; }
+.schede button { font-size: 12px; }

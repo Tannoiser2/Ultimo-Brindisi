@@ -24,6 +24,10 @@ bloccato la strada, i Carabinieri arriveranno a mezzanotte. L'assassino è sedut
     Conte, quale arma potevi procurarti, dimmi un indizio, chi altro aveva un motivo). Al telefono dell'interrogato
     arriva la domanda con le risposte possibili: gli innocenti devono dire la verità (possono tacere solo sull'ora del
     loro segreto); l'assassino vede anche le bugie, segnate come tali. Dopo 75 secondi risponde il telefono da solo.
+- **Villa** (sul telefono): la piantina della casa ora per ora, dalle 14 alle 18. Si compila da sola con ciò che sai
+  (il tuo pomeriggio pieno, chi hai visto, le testimonianze del personale, le risposte ricevute a tratteggio, chi era
+  insieme a chi) e si completa toccando una stanza per annotare le tue ipotesi a puntini. Segnala chi non sai dove fosse
+  e le contraddizioni (la stessa persona in due stanze alla stessa ora: qualcuno mente).
 - **Mezzanotte**: ognuno accusa dal telefono (colpevole, arma, stanza, ora). La TV racconta il pomeriggio in un replay
   continuo, ora per ora, con le pedine e il Conte, il delitto e il corpo portato alla darsena; poi verità e classifica.
 

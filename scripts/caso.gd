@@ -427,8 +427,10 @@ func _distribuisci() -> void:
 	for st in png_stanze:
 		var p: Dictionary = Dati.PERSONALE[png_stanze[st]]
 		var testo := ""
+		var fatto := {}
 		if ti < visti.size():
 			var t: int = visti[visti.size() - 1 - ti]
+			fatto = {"h": t, "st": vittima[t], "chi": [], "conte": true}
 			testo = "%s ti racconta: «Alle %d:30 ho visto il signor Conte %s, vivo e vegeto. Era di cattivo umore.»" % [p["nome"], t, Dati.nel(vittima[t])]
 		else:
 			# una stanza vuota in un'ora: utile per eliminare
@@ -438,10 +440,15 @@ func _distribuisci() -> void:
 				if not _qualcuno_in(s2, t2):
 					vuota = s2
 					break
+			if vuota != "":
+				fatto = {"h": t2, "st": vuota, "chi": [], "vuota": true}
 			testo = "%s ti racconta: «Alle %d:30 sono passato %s: non c'era anima viva.»" % [p["nome"], t2, Dati.nel(vuota)] if vuota != "" else "%s non ha visto niente di utile: «Con tutto il lavoro del cenone, signore...»" % p["nome"]
 		ti += 1
 		var id: String = "p" + st
-		indizi.append({"id": id, "tipo": "personale", "testo": testo})
+		var ind := {"id": id, "tipo": "personale", "testo": testo}
+		if not fatto.is_empty():
+			ind["fatto"] = fatto
+		indizi.append(ind)
 		in_stanza[st].push_front(id)
 	# tracce dei segreti degli innocenti (false piste, ma vere!)
 	for i in n:

@@ -148,11 +148,12 @@ function sala() {
 // ------------------------------------------------------------------ partita
 function corpoPartita() {
   const f = S.fase;
-  const tabs = [['storia', 'Storia'], ['ore', 'Pomeriggio'], [f === 'accusa' ? 'accusa' : (f === 'fine' ? 'fine' : 'indaga'), f === 'accusa' ? 'Accusa' : (f === 'fine' ? 'Verità' : 'Indaga')], ['taccuino', 'Taccuino']];
-  if (!tabs.some((t) => t[0] === scheda)) scheda = tabs[2][0];
+  const tabs = [['storia', 'Storia'], ['ore', 'Pomeriggio'], ['villa', 'Villa'], [f === 'accusa' ? 'accusa' : (f === 'fine' ? 'fine' : 'indaga'), f === 'accusa' ? 'Accusa' : (f === 'fine' ? 'Verità' : 'Indaga')], ['taccuino', 'Taccuino']];
+  if (!tabs.some((t) => t[0] === scheda)) scheda = tabs[3][0];
   let h = '';
   if (scheda === 'storia') h = vistaStoria();
   else if (scheda === 'ore') h = vistaOre();
+  else if (scheda === 'villa') h = vistaVilla();
   else if (scheda === 'indaga') h = vistaIndaga();
   else if (scheda === 'taccuino') h = vistaTaccuino();
   else if (scheda === 'accusa') h = vistaAccusa();
@@ -160,7 +161,7 @@ function corpoPartita() {
   const nuove = novita.length;
   const html = `${testata()}<div class="corpo">${h}</div>
     <div class="schede">${tabs.map((t) => `<button data-tab="${t[0]}" class="${t[0] === scheda ? 'si' : ''}">${t[1]}${t[0] === 'indaga' && nuove ? `<span class="badge">${nuove}</span>` : ''}</button>`).join('')}</div>
-    ${foglioDomanda()}`;
+    ${foglioDomanda() || foglioVilla()}`;
   if (html === ultimoHtml) return;
   ultimoHtml = html;
   app.innerHTML = html;
@@ -257,6 +258,105 @@ function vistaIndaga() {
     h += `<button class="grande" data-k="chiedi" ${pronta && !inviando ? '' : 'disabled'}>Fai la domanda</button><button class="secondario" data-sub="" style="margin-top:8px;width:100%">Indietro</button>`;
   }
   return h;
+}
+
+// ------------------------------------------------------------------ la piantina ora per ora
+let oraVilla = 14;
+let stanzaNota = '';
+function chiaveVilla() { return 'ub_villa_' + codice + '_' + seat; }
+function noteVilla() { try { return JSON.parse(localStorage.getItem(chiaveVilla()) || '{}'); } catch (e) { return {}; } }
+function breve(i) {
+  if (i === 'conte') return 'Conte';
+  const p = pgG(i).replace(/^Don /, '');
+  return p.split(' ')[0];
+}
+
+// tutti i fatti noti: dall'inizio (il tuo pomeriggio, chi hai visto, il personale) e dalle risposte e perquisizioni
+function tuttiFatti() {
+  const l = (mio?.fatti || []).slice();
+  for (const r of (mio?.reg || [])) {
+    if (!r.f) continue;
+    l.push(Object.assign({}, r.f, { f: r.t === 'cerca' ? 'personale' : 'detto', da: r.a }));
+  }
+  return l;
+}
+
+// per un'ora: stanza -> [{chi, f}], stanze vuote, gruppi senza luogo, contraddizioni
+function quadroOra(h) {
+  const st = {};
+  const vuote = new Set();
+  const gruppi = [];
+  const dove = {};   // persona -> Set di stanze
+  const metti = (k, chi, f) => {
+    st[k] = st[k] || [];
+    const g = st[k].find((x) => x.chi === chi);
+    const peso = { tu: 4, visto: 3, personale: 3, detto: 2, dedotto: 1, nota: 0 };
+    if (g) { if (peso[f] > peso[g.f]) g.f = f; return; }
+    st[k].push({ chi, f });
+    if (chi !== 'conte') { (dove[chi] = dove[chi] || new Set()).add(k); }
+  };
+  const fatti = tuttiFatti().filter((x) => x.h === h);
+  for (const x of fatti) {
+    if (x.st) {
+      if (x.vuota) vuote.add(x.st);
+      for (const c of (x.chi || [])) metti(x.st, c, x.f);
+      if (x.conte) metti(x.st, 'conte', x.f);
+    } else if ((x.chi || []).length) {
+      gruppi.push(x);
+    }
+  }
+  // chi era insieme: se di uno si sa la stanza, anche gli altri erano lì
+  for (const gr of gruppi) {
+    const noto = gr.chi.find((c) => dove[c] && dove[c].size === 1);
+    if (noto !== undefined) {
+      const k = [...dove[noto]][0];
+      for (const c of gr.chi) metti(k, c, c === gr.da ? 'detto' : 'dedotto');
+      if (gr.conte) metti(k, 'conte', 'dedotto');
+    }
+  }
+  // le tue annotazioni
+  const nv = noteVilla();
+  for (const k of Object.keys(STANZE)) for (const c of (nv[h + ':' + k] || [])) metti(k, c, 'nota');
+  const contrad = Object.keys(dove).filter((c) => dove[c].size > 1).map(Number);
+  return { st, vuote, gruppi, dove, contrad };
+}
+
+function chip(c, f, conflitto) {
+  const col = c === 'conte' ? '#111' : COLORI[c % 12];
+  return `<span class="chip f-${f}${conflitto ? ' conflitto' : ''}" style="--c:${col}">${esc(breve(c))}</span>`;
+}
+
+function vistaVilla() {
+  const q = quadroOra(oraVilla);
+  let h = `<div class="box oro"><h2>La villa, ora per ora</h2><p class="piccolo tenue">Chi era dove secondo ciò che sai. Tocca una stanza per annotare tu chi c'era.</p>
+    <div class="scelte">${ORE.map((o) => `<button data-ov="${o}" class="${o === oraVilla ? 'si' : ''}">${o}:00</button>`).join('')}</div></div>`;
+  const cella = (k) => {
+    const l = (q.st[k] || []).slice().sort((a, b) => (a.chi === 'conte' ? -1 : 0) - (b.chi === 'conte' ? -1 : 0));
+    const s = STANZE[k];
+    return `<button data-vs="${k}" class="cella${q.vuote.has(k) ? ' vuota' : ''}"><span class="nome-st">${esc(s.n)}</span>
+      <span class="seg">${s.c ? 'camino · ' : ''}<span class="tenda" style="background:${s.l ? '#4d7acc' : '#b32424'}"></span></span>
+      <span class="chips">${l.map((x) => chip(x.chi, x.f, q.contrad.includes(x.chi))).join('')}${q.vuote.has(k) && !l.length ? '<span class="tenue piccolo">nessuno</span>' : ''}</span></button>`;
+  };
+  h += `<div class="mappa villa" style="grid-template-columns:repeat(4,1fr)"><div class="piano">Primo piano</div>${cella('studio')}${cella('musica')}${cella('camera')}${cella('galleria')}</div>
+    <div class="mappa villa" style="grid-template-columns:repeat(3,1fr)"><div class="piano">Piano terra</div>${cella('biliardo')}<div class="atrio">Atrio</div>${cella('cucina')}${cella('biblioteca')}${cella('salone')}${cella('pranzo')}${cella('serra')}</div>`;
+  if (q.contrad.length) h += `<div class="avviso">Contraddizione alle ${oraVilla}:00: ${q.contrad.map((c) => esc(pgG(c))).join(', ')} ${q.contrad.length > 1 ? 'risultano' : 'risulta'} in due stanze diverse. Qualcuno mente!</div>`;
+  const ignoti = giocatori().map((g, i) => i).filter((i) => !q.dove[i]);
+  h += `<div class="box"><h3>Non sai dove fosse</h3><div class="chips">${ignoti.length ? ignoti.map((i) => chip(i, 'tu', false)).join('') : '<span class="tenue piccolo">Sai dove erano tutti.</span>'}</div>`;
+  const senza = q.gruppi.filter((g) => !g.chi.some((c) => q.dove[c]));
+  if (senza.length) h += `<h3 style="margin-top:10px">Insieme, non sai dove</h3>${senza.map((g) => `<div class="chips">${g.chi.map((c) => chip(c, 'detto', false)).join('')}${g.conte ? chip('conte', 'detto', false) : ''}</div>`).join('')}`;
+  h += `<p class="piccolo tenue" style="margin-top:10px"><span class="chip f-tu" style="--c:#777">pieno</span> l'hai visto tu &nbsp; <span class="chip f-detto" style="--c:#777">tratteggio</span> te l'hanno detto &nbsp; <span class="chip f-nota" style="--c:#777">puntini</span> tua ipotesi</p></div>`;
+  return h;
+}
+
+function foglioVilla() {
+  if (!stanzaNota || scheda !== 'villa') return '';
+  const nv = noteVilla();
+  const sel = nv[oraVilla + ':' + stanzaNota] || [];
+  const tutti = giocatori().map((g, i) => i).concat(['conte']);
+  return `<div class="velo"><div class="foglio"><span class="etichetta">Alle ${oraVilla}:00</span><div class="domanda">${esc(STANZE[stanzaNota].n)}</div>
+    <p class="piccolo tenue">Chi pensi che ci fosse? Tocca per aggiungere o togliere.</p>
+    <div class="scelte">${tutti.map((c) => `<button data-nv="${c}" class="${sel.includes(c) ? 'si' : ''}">${esc(c === 'conte' ? 'Il Conte' : pgG(c))}</button>`).join('')}</div>
+    <button class="grande" data-k="chiudivilla">Fatto</button></div></div>`;
 }
 
 function chiaveNote() { return 'ub_note_' + codice + '_' + seat; }
@@ -368,6 +468,15 @@ function collega() {
     disegna();
     await atto('rispondi', JSON.stringify({ id, o: Number(b.dataset.o) })).catch(() => { delete risposte[id]; });
   });
+  app.querySelectorAll('[data-ov]').forEach((b) => b.onclick = () => { oraVilla = Number(b.dataset.ov); disegna(); });
+  app.querySelectorAll('[data-vs]').forEach((b) => b.onclick = () => { stanzaNota = b.dataset.vs; disegna(); });
+  app.querySelectorAll('[data-nv]').forEach((b) => b.onclick = () => {
+    const nv = noteVilla(); const k = oraVilla + ':' + stanzaNota;
+    const c = b.dataset.nv === 'conte' ? 'conte' : Number(b.dataset.nv);
+    const l = nv[k] || [];
+    nv[k] = l.includes(c) ? l.filter((x) => x !== c) : l.concat([c]);
+    localStorage.setItem(chiaveVilla(), JSON.stringify(nv)); disegna();
+  });
   app.querySelectorAll('[data-n]').forEach((r) => r.onclick = () => {
     const n = note(); const id = r.dataset.n;
     n[id] = { '': 'x', x: 'ok', ok: 'q', q: '' }[n[id] || ''];
@@ -376,6 +485,7 @@ function collega() {
   app.querySelectorAll('[data-k]').forEach((b) => b.onclick = async () => {
     const k = b.dataset.k;
     if (k === 'letto') { localStorage.setItem(chiaveLoc('letto'), '1'); atto('letto', '1'); suona('tocca'); disegna(); return; }
+    if (k === 'chiudivilla') { stanzaNota = ''; disegna(); return; }
     if (k === 'visto') { novita.splice(Number(b.dataset.v), 1); disegna(); return; }
     if (k === 'chiedi') {
       inviando = true; suona('tocca');

@@ -129,7 +129,10 @@ func cerca(i: int, st: String) -> void:
 		testo = "Hai già frugato ovunque: qui non c'è altro da scoprire."
 	if id != "" and not g[i]["sa"].has(id) and caso.indizio(id).get("tipo", "") != "nulla":
 		g[i]["sa"].append(id)
-	_annota(i, {"t": "cerca", "st": st, "testo": testo, "p": portata})
+	var voce := {"t": "cerca", "st": st, "testo": testo, "p": portata}
+	if id != "" and caso.indizio(id).has("fatto"):
+		voce["f"] = caso.indizio(id)["fatto"]
+	_annota(i, voce)
 	_cronaca("%s perquisisce %s." % [g[i]["nome"], Dati.nel(st)])
 
 # --- domande
@@ -173,53 +176,58 @@ func opzioni(a: int, q: String, h: int) -> Array:
 	match q:
 		"dove":
 			var vero := "Ero %s." % Dati.nel(cg["pos"][h])
+			var fv := {"h": h, "st": cg["pos"][h], "chi": [a]}
 			if h == solo and caso.modo == "nessuno":
-				op.append(["Non ricordo niente di quell'ora: buio totale.", true])
+				op.append(["Non ricordo niente di quell'ora: buio totale.", true, {}])
 			elif bugiardo:
 				var finta: String = cg["versione"][h]
-				op.append(["Ero %s." % Dati.nel(finta), finta == cg["pos"][h]])
+				op.append(["Ero %s." % Dati.nel(finta), finta == cg["pos"][h], {"h": h, "st": finta, "chi": [a]}])
 				if finta != cg["pos"][h]:
-					op.append([vero, true])
+					op.append([vero, true, fv])
 				for st in Dati.ORDINE_STANZE:
 					if st != finta and st != cg["pos"][h]:
-						op.append(["Ero %s." % Dati.nel(st), false])
+						op.append(["Ero %s." % Dati.nel(st), false, {"h": h, "st": st, "chi": [a]}])
 			else:
-				op.append([vero, true])
+				op.append([vero, true, fv])
 				if h == solo:
-					op.append(["Preferisco non dirlo.", true])
+					op.append(["Preferisco non dirlo.", true, {}])
 		"chi":
 			var vero2 := _con_chi(a, h)
+			var comp: Array = [a] + caso.compagni(a, h)
+			var vit2: bool = caso.vittima.get(h, "") != "" and cg["pos"][h] == caso.vittima[h]
 			if h == solo and caso.modo == "nessuno":
-				op.append(["Non ricordo niente di quell'ora: buio totale.", true])
+				op.append(["Non ricordo niente di quell'ora: buio totale.", true, {}])
 			elif bugiardo and h == caso.sol["ora"]:
-				op.append(["Ero da %s, nessuno può confermarlo." % Dati.acc(_gen(a), "solo", "sola"), false])
+				op.append(["Ero da %s, nessuno può confermarlo." % Dati.acc(_gen(a), "solo", "sola"), false, {"h": h, "chi": [a], "solo": true}])
 				var finta2: String = cg["versione"][h]
 				var con := []
 				for j in n():
 					if j != a and caso.giocatori[j]["pos"][h] == finta2 and caso.giocatori[j]["solo"] != h:
 						con.append(j)
 				if not con.is_empty():
-					op.append(["Ero con " + _elenco(con) + ".", false])
-				op.append(["Ero con il Conte.", true])
+					op.append(["Ero con " + _elenco(con) + ".", false, {"h": h, "chi": [a] + con}])
+				op.append(["Ero con il Conte.", true, {"h": h, "chi": [a], "conte": true}])
 			else:
-				op.append([vero2, true])
+				op.append([vero2, true, {"h": h, "chi": comp, "conte": vit2, "solo": comp.size() == 1 and not vit2}])
 				if h == solo:
-					op.append(["Preferisco non dirlo.", true])
+					op.append(["Preferisco non dirlo.", true, {}])
 				if bugiardo:
-					op.append(["Ero da %s." % Dati.acc(_gen(a), "solo", "sola"), false])
+					op.append(["Ero da %s." % Dati.acc(_gen(a), "solo", "sola"), false, {"h": h, "chi": [a], "solo": true}])
 		"vittima":
 			var ultimo := -1
 			for t in Dati.ORE:
 				if caso.vittima.get(t, "") != "" and caso.giocatori[a]["pos"][t] == caso.vittima[t]:
 					ultimo = t
 			var vero3 := "Non l'ho visto per tutto il pomeriggio." if ultimo < 0 else "Alle %d:00, %s." % [ultimo, Dati.nel(caso.vittima[ultimo])]
+			var fv3 := {} if ultimo < 0 else {"h": ultimo, "st": caso.vittima[ultimo], "chi": [a], "conte": true}
 			if bugiardo:
-				op.append([vero3, false])
-				op.append(["Alle %d:00, %s." % [caso.sol["ora"], Dati.nel(caso.sol["stanza"])], true])
+				op.append([vero3, false, fv3])
+				var hs: int = caso.sol["ora"]
+				op.append(["Alle %d:00, %s." % [hs, Dati.nel(caso.sol["stanza"])], true, {"h": hs, "st": caso.sol["stanza"], "chi": [a], "conte": true}])
 				if ultimo >= 0:
-					op.append(["Non l'ho visto per tutto il pomeriggio.", false])
+					op.append(["Non l'ho visto per tutto il pomeriggio.", false, {}])
 			else:
-				op.append([vero3, true])
+				op.append([vero3, true, fv3])
 		"arma":
 			var vero4 := "%s. %s" % [Dati.ARMI[cg["arma"]]["breve"], Dati.ACCESSO[cg["arma"]]]
 			if bugiardo:
@@ -290,7 +298,10 @@ func rispondi(id: int, o: int, chi: int) -> void:
 			o = clampi(o, 0, op.size() - 1)
 			var ris: String = op[o][0]
 			domande.erase(d)
-			_annota(d["da"], {"t": "risposta", "a": d["a"], "q": testo_domanda(d["q"], d["h"]), "testo": ris, "p": portata})
+			var voce := {"t": "risposta", "a": d["a"], "q": testo_domanda(d["q"], d["h"]), "testo": ris, "p": portata}
+			if op[o].size() > 2 and not op[o][2].is_empty():
+				voce["f"] = op[o][2]
+			_annota(d["da"], voce)
 			_annota(d["a"], {"t": "risposto", "a": d["da"], "q": testo_domanda(d["q"], d["h"]), "testo": ris, "p": portata})
 			_cronaca("%s ha risposto a %s." % [g[d["a"]]["nome"], g[d["da"]]["nome"]])
 			return
@@ -444,6 +455,26 @@ func tratti(i: int) -> String:
 	l.append("Capelli " + str(t["capelli"]))
 	return " · ".join(l)
 
+## ciò che il giocatore sa dall'inizio su chi era dove (per la piantina del telefono)
+func fatti_iniziali(i: int) -> Array:
+	var cg: Dictionary = caso.giocatori[i]
+	var l := []
+	for t in Dati.ORE:
+		if t == cg["solo"] and caso.modo == "nessuno":
+			continue
+		var st: String = cg["pos"][t]
+		l.append({"h": t, "st": st, "chi": [i] + caso.compagni(i, t), "conte": caso.vittima.get(t, "") == st or (t == caso.sol["ora"] and i == caso.sol["colpevole"]), "f": "tu"})
+	var vis: Dictionary = cg.get("visto", {})
+	if vis.has("stanza"):
+		l.append({"h": vis["ora"], "st": vis["stanza"], "chi": [vis["chi"]], "f": "visto"})
+	for id in cg["sa"]:
+		var c := caso.indizio(id)
+		if c.has("fatto"):
+			var f: Dictionary = c["fatto"].duplicate()
+			f["f"] = "personale"
+			l.append(f)
+	return l
+
 ## stato pubblico per tutti i telefoni
 func pubblico() -> Dictionary:
 	var gs := []
@@ -459,7 +490,7 @@ func pubblico() -> Dictionary:
 
 ## parte segreta di un giocatore (la TV la vela con la sua chiave)
 func segreto(i: int) -> Dictionary:
-	var d := {"sch": scheda(i), "az": g[i]["azioni"], "st": g[i]["stanza"], "reg": g[i]["registro"].slice(-30), "trovati": g[i]["trovati"]}
+	var d := {"sch": scheda(i), "fatti": fatti_iniziali(i), "az": g[i]["azioni"], "st": g[i]["stanza"], "reg": g[i]["registro"].slice(-30), "trovati": g[i]["trovati"]}
 	var mie := []
 	for q in domande:
 		if q["a"] == i:
