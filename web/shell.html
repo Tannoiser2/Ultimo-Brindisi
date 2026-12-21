@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0d0a09">
+<title>L'Ultimo Brindisi - Delitto a Villa Ombrosa</title>
+<style>
+@font-face { font-family: 'Limelight'; src: url('font/Limelight-Regular.ttf'); }
+@font-face { font-family: 'Cormorant'; src: url('font/CormorantGaramond-Var.ttf'); font-weight: 300 700; }
+@font-face { font-family: 'Josefin'; src: url('font/JosefinSans-Var.ttf'); font-weight: 100 700; }
+html, body, #canvas { margin: 0; padding: 0; border: 0; }
+body { color: #f4e6c4; background: #0d0a09; overflow: hidden; touch-action: none; font-family: 'Josefin', sans-serif; font-weight: 500; }
+#canvas { display: block; width: 100vw; height: 100vh; }
+#canvas:focus { outline: none; }
+#avvio { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+  background: radial-gradient(circle at 50% 30%, #2c1d15, #0d0a09 70%); z-index: 10; text-align: center; padding: 20px; }
+#avvio .cornice { border: 2px solid #8a6a2c; outline: 1px solid #3b2d22; outline-offset: 8px; padding: 34px 60px; max-width: 980px; }
+#avvio h1 { font-family: 'Limelight', serif; font-weight: normal; color: #d9b15c; font-size: 84px; margin: 0; line-height: 1; }
+#avvio h2 { font-family: 'Cormorant', serif; font-weight: 600; font-size: 34px; margin: 6px 0 18px; }
+#avvio p { font-size: 23px; margin: 0 0 18px; }
+#avvio button { font-family: 'Limelight', serif; font-size: 38px; color: #0d0a09; background: linear-gradient(#e9c675, #b98f3e); border: 2px solid #f0d79a;
+  border-radius: 10px; padding: 12px 44px; cursor: pointer; }
+#avvio button:active { transform: scale(.97); }
+#avvio .piccolo { font-size: 19px; color: #b6a68a; margin-top: 18px; }
+#avvio a { color: #d9b15c; }
+#stato { font-size: 22px; min-height: 30px; }
+#stato progress { width: 360px; height: 18px; accent-color: #d9b15c; }
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas">Il tuo browser non supporta i canvas.</canvas>
+<div id="avvio">
+  <div class="cornice">
+  <h1>L'Ultimo Brindisi</h1>
+  <h2>Delitto a Villa Ombrosa, 31 dicembre 1929</h2>
+  <p>Questa è la <b>villa</b>: aprila sulla TV (o sull'iPad collegato alla TV) e lasciala accesa per tutta la cena. Ogni commensale userà il proprio telefono.</p>
+  <button id="apri">Apri la villa</button>
+  <p class="piccolo">Sei un commensale? <a href="telefono.html">Entra dal telefono</a> con il codice che compare sulla TV.</p>
+  </div>
+  <div id="stato"></div>
+</div>
+<script src="js/vendor/qrcode.js"></script>
+<div id="versione" style="position:fixed;right:8px;bottom:4px;color:#5c4b38;font-size:12px;z-index:11">versione __VERSIONE__</div>
+<script src="$GODOT_URL?v=__VERSIONE__"></script>
+<script type="module">
+import './js/ponte.js?v=__VERSIONE__';
+import { sbloccaAudio } from './js/suoni.js?v=__VERSIONE__';
+
+const GODOT_CONFIG = $GODOT_CONFIG;
+// ogni pubblicazione ha il suo numero: il browser non riusa la versione vecchia del gioco
+const VERSIONE = '__VERSIONE__';
+GODOT_CONFIG.mainPack = (GODOT_CONFIG.mainPack || 'index.pck') + '?v=' + VERSIONE;
+const engine = new Engine(GODOT_CONFIG);
+const stato = document.getElementById('stato');
+const q = new URLSearchParams(location.search);
+
+async function schermoAcceso() {
+  try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch (e) { /* ok */ }
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState === 'visible') { try { await navigator.wakeLock.request('screen'); } catch (e) { /* ok */ } }
+  });
+}
+
+let partito = false;
+async function parti() {
+  if (partito) return;
+  partito = true;
+  sbloccaAudio(); schermoAcceso();
+  if (!q.has('noschermo')) {
+    const d = document.documentElement;
+    try { await (d.requestFullscreen || d.webkitRequestFullscreen)?.call(d); } catch (e) { /* ok */ }
+  }
+  const missing = Engine.getMissingFeatures({ threads: false });
+  if (missing.length) {
+    stato.textContent = 'Questo browser non riesce ad aprire il gioco: ' + missing.join(', ');
+    return;
+  }
+  stato.innerHTML = 'Apro la villa... <progress id="pr"></progress>';
+  const pr = document.getElementById('pr');
+  try {
+    await engine.startGame({
+      onProgress(cur, tot) { if (cur > 0 && tot > 0) { pr.value = cur; pr.max = tot; } },
+    });
+    document.getElementById('avvio').remove();
+  } catch (e) {
+    console.error(e);
+    stato.textContent = 'Errore: ' + (e?.message || e);
+  }
+}
+document.getElementById('apri').addEventListener('click', parti);
+if (q.has('auto') || q.has('subito')) parti();
+</script>
+</body>
+</html>
