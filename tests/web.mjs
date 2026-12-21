@@ -95,6 +95,12 @@ for (let it = 0; it < 80; it++) {
   if (await tel[0].$('[data-tab=accusa]')) break;
   await giro(it === 0 ? 1 : 2);
   if (!foto) { await tv.screenshot({ path: `${out}/tv_indagine.png` }); foto = true; }
+  if (process.env.CORTO) {
+    await tel[0].waitForTimeout(3000);
+    await clic(tel[0], '[data-tab=taccuino]'); await tel[0].waitForTimeout(500); await tel[0].screenshot({ path: `${out}/t0_taccuino.png` });
+    console.log('errori:', errori.length ? errori.slice(0, 20).join('\n') : 'nessuno');
+    await browser.close(); process.exit(0);
+  }
   await tv.bringToFront();
   await tv.waitForTimeout(2500);
 }

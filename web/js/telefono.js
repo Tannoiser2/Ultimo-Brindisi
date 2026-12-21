@@ -23,7 +23,6 @@ let acc = null;
 let risposte = {};     // id domanda -> true (già risposta da qui)
 let inviando = false;
 let versioneVista = -1;
-let decifraVersione = -1;
 let visti = -1;
 let novita = [];
 let ultimoHtml = '';
@@ -119,7 +118,7 @@ function schermataNome(msg = '') {
 async function siediti() {
   const attuali = (await rete.get(`${RADICE}/${codice}/seats`)) || {};
   for (let i = 0; i < 12; i++) {
-    if (attuali[i]?.uid === uid) { seat = i; await rete.set(`${RADICE}/${codice}/seats/${i}`, { uid, name: nome }); disegna(); return; }
+    if (attuali[i]?.uid === uid) { seat = i; ascoltaSegreto(); await rete.set(`${RADICE}/${codice}/seats/${i}`, { uid, name: nome }); disegna(); return; }
   }
   if (S && S.fase !== 'sala') { schermataNome('La cena è già cominciata: chiedi al padrone di casa di aspettarti alla prossima.'); return; }
   for (let i = 0; i < 12; i++) {
@@ -127,6 +126,7 @@ async function siediti() {
     try {
       await rete.set(`${RADICE}/${codice}/seats/${i}`, { uid, name: nome });
       seat = i;
+      ascoltaSegreto();
       rete.set(`${RADICE}/${codice}/members/${uid}`, true).catch(() => {});
       disegna();
       return;
@@ -421,21 +421,33 @@ async function nuovoStato(v) {
   if (s.v !== undefined && s.v === versioneVista) return;
   versioneVista = s.v;
   S = s;
-  const mia = S.seg && S.seg[String(seat)];
-  if (mia) {
-    const ver = S.v;
-    decifraVersione = ver;
+  if (S.fase === 'sala') mio = null;
+  disegnaDaRete();
+}
+
+// il mio segreto arriva velato e compresso nel ramo labels/<posto>
+let segVisto = '';
+let ascoltoSeg = null;
+let segPosto = -1;
+function ascoltaSegreto() {
+  if (seat === segPosto) return;
+  if (ascoltoSeg) { try { ascoltoSeg(); } catch (e) { /* ok */ } }
+  segPosto = seat;
+  ascoltoSeg = null;
+  if (seat < 0) return;
+  ascoltoSeg = rete.on(`${RADICE}/${codice}/labels/${seat}`, async (t) => {
+    if (typeof t !== 'string' || !t) return;
+    if (t === segVisto) return;
+    segVisto = t;
     try {
-      const t = await svelaGz(mia, chiave());
-      if (decifraVersione !== ver) return;
+      const testo = await svelaGz(t, chiave());
+      if (segVisto !== t) return;
       const prima = mio;
-      mio = JSON.parse(t);
+      mio = JSON.parse(testo);
       aggiornaNovita(prima);
     } catch (e) { console.warn(e); }
-  } else if (S.fase === 'sala') {
-    mio = null;
-  }
-  disegnaDaRete();
+    disegnaDaRete();
+  });
 }
 
 function aggiornaNovita(prima) {
@@ -472,7 +484,7 @@ async function avvia() {
     let trovato = -1;
     for (const k of Object.keys(posti)) if (posti[k]?.uid === uid) trovato = Number(k);
     if (trovato >= 0 && nome === '') nome = posti[trovato].name || '';
-    if (trovato !== seat) { seat = trovato; disegna(); }
+    if (trovato !== seat) { seat = trovato; ascoltaSegreto(); disegna(); }
   });
   rete.on(`${RADICE}/${codice}/game`, (v) => { nuovoStato(v); });
   document.addEventListener('pointerdown', sbloccaAudio, { once: true });

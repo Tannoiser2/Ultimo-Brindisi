@@ -25,6 +25,7 @@ var azioni := 3
 var salvato := {}
 var versione := 0
 var da_pubblicare := false
+var inviati := {}     # seat -> ultimo segreto mandato
 var par := {}
 
 # nodi
@@ -394,6 +395,8 @@ func inizia() -> void:
 		return
 	for j in bot:
 		motore.g[j]["letto"] = true
+	inviati.clear()
+	rete.etichetta("*", "")
 	_avvia_tavola()
 	rete.suono("turno")
 	_cambiato()
@@ -445,6 +448,7 @@ func riprendi() -> void:
 		if posti.has(ordine[j]) and posti[ordine[j]]["uid"] == "bot":
 			bot[j] = true
 	rete.avvia(str(d.get("codice", "")))
+	inviati.clear()
 	_avvia_tavola()
 	if motore.fase == "fine":
 		avvia_finale()
@@ -482,15 +486,18 @@ func _pubblica() -> void:
 		rete.stato({"v": versione, "fase": "sala", "g": l, "ok": l.size() >= 4})
 		return
 	var d := {"v": versione, "fase": motore.fase, "pub": motore.pubblico(), "orario": Dati.ORARI_CENA[motore.portata]}
-	var seg := {}
 	var sedi := {}
 	for i in motore.n():
 		var s := _seat_di(i)
 		sedi[str(s)] = i
 		if bot.has(i) or not posti.has(s):
 			continue
-		seg[str(s)] = Dati.vela_gz(JSON.stringify(motore.segreto(i)), str(posti[s]["uid"]) + ":" + rete.codice)
-	d["seg"] = seg
+		# il segreto va nel ramo labels/<posto>, solo quando cambia (lo stato «game» deve restare sotto i 20000 caratteri)
+		var testo := JSON.stringify(motore.segreto(i))
+		var chiave := str(posti[s]["uid"]) + ":" + rete.codice
+		if inviati.get(s, "") != chiave + testo:
+			inviati[s] = chiave + testo
+			rete.etichetta(str(s), Dati.vela_gz(testo, chiave))
 	d["sedi"] = sedi
 	rete.stato(d)
 	var sp := {}

@@ -79,6 +79,12 @@ window.FR = {
       coda.push({ e: 'errore', msg: String(e?.message || e) });
     }
   },
+  // segreto velato di un posto (ramo labels/<posto>, scritto solo dalla TV); testo vuoto = cancella tutto
+  etichetta(seat, t) {
+    if (!rete || !codice) return;
+    const p = seat === '*' ? `${RADICE}/${codice}/labels` : `${RADICE}/${codice}/labels/${seat}`;
+    (t ? rete.set(p, t) : rete.remove(p)).catch((e) => console.warn(e));
+  },
   stato(j) { if (rete && codice) rete.set(`${RADICE}/${codice}/game`, j).catch((e) => console.warn(e)); },
   togli(s) { if (rete && codice) rete.remove(`${RADICE}/${codice}/seats/${s}`).catch((e) => console.warn(e)); },
   // partita salvata su Firebase (la legge solo chi l'ha scritta)

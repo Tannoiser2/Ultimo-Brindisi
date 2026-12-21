@@ -49,6 +49,10 @@ func avvia(riprendi := "") -> void:
 	if fr:
 		fr.avvia(riprendi)
 
+func etichetta(seat: String, testo: String) -> void:
+	if fr:
+		fr.etichetta(seat, testo)
+
 func stato(d: Dictionary) -> void:
 	if fr:
 		fr.stato(JSON.stringify(d))
